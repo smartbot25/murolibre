@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MuroLibre</title>
+    <meta name="theme-color" content="#121212">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon-192.png">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- Yo muestro esta barra superior siempre; el botón "Salir" solo aparece cuando hay sesión -->
+    <header class="topbar">
+        <div class="marca">
+            <img src="logo.png" alt="Logo MuroLibre" class="logo">
+            <span>MuroLibre</span>
+        </div>
+        <button id="btn-salir" class="btn btn-secundario oculto" type="button">Salir</button>
+    </header>
+
+    <main class="contenedor">
+
+        <!-- ============ VISTA 1: REGISTRO / LOGIN ============ -->
+        <section id="vista-auth" class="tarjeta">
+            <h1>Bienvenido a MuroLibre</h1>
+            <p class="sub">Tu muro, tus reglas. Sin algoritmos.</p>
+
+            <!-- Yo uso este texto como diagnóstico: cambia cuando Firebase carga bien -->
+            <p id="estado-carga" class="estado">Conectando con Firebase…</p>
+
+            <form id="form-login" novalidate>
+                <label for="inp-nombre">Nombre visible (solo para crear cuenta)</label>
+                <input id="inp-nombre" type="text" maxlength="30" placeholder="Ej: Edgar" autocomplete="nickname">
+
+                <label for="inp-email">Correo</label>
+                <input id="inp-email" type="email" placeholder="tucorreo@ejemplo.com" autocomplete="email" required>
+
+                <label for="inp-pass">Contraseña (mínimo 6 caracteres)</label>
+                <input id="inp-pass" type="password" placeholder="••••••" autocomplete="current-password" required>
+
+                <div class="fila-botones">
+                    <button id="btn-login" class="btn" type="submit">Iniciar Sesión</button>
+                    <button id="btn-registro" class="btn btn-secundario" type="button">Crear Cuenta Nueva</button>
+                </div>
+                <button id="btn-google" class="btn btn-google" type="button">Continuar con Google</button>
+            </form>
+
+            <p id="msg-auth" class="mensaje" role="alert"></p>
+        </section>
+
+        <!-- ============ VISTA 2: APP (PERFIL + MURO) ============ -->
+        <section id="vista-app" class="oculto">
+
+            <!-- Tarjeta de perfil: yo le aplico los colores que el usuario elige -->
+            <div id="perfil-card" class="tarjeta perfil">
+                <div id="perfil-avatar" class="avatar">?</div>
+                <div>
+                    <h2 id="perfil-nombre">Cargando…</h2>
+                    <p id="perfil-email" class="sub"></p>
+                    <p id="perfil-bio" class="bio"></p>
+                </div>
+            </div>
+
+            <!-- Personalización del perfil -->
+            <details class="tarjeta">
+                <summary>Personalizar mi perfil</summary>
+                <form id="form-perfil" novalidate>
+                    <label for="inp-perfil-nombre">Nombre visible</label>
+                    <input id="inp-perfil-nombre" type="text" maxlength="30">
+
+                    <label for="inp-perfil-bio">Biografía</label>
+                    <textarea id="inp-perfil-bio" maxlength="160" rows="3"
+                        placeholder="Cuéntanos algo sobre ti…"></textarea>
+
+                    <div class="fila-colores">
+                        <div>
+                            <label for="inp-color-acento">Color de acento</label>
+                            <input id="inp-color-acento" type="color" value="#00f0ff">
+                        </div>
+                        <div>
+                            <label for="inp-color-fondo">Color de tu tarjeta</label>
+                            <input id="inp-color-fondo" type="color" value="#1c1c1c">
+                        </div>
+                    </div>
+
+                    <button class="btn" type="submit">Guardar perfil</button>
+                    <p id="msg-perfil" class="mensaje" role="status"></p>
+                </form>
+            </details>
+
+            <!-- Escribir un mensaje en el muro -->
+            <div class="tarjeta">
+                <form id="form-post" novalidate>
+                    <label for="inp-post">¿Qué quieres decir hoy?</label>
+                    <textarea id="inp-post" maxlength="280" rows="3" placeholder="Escribe en tu muro…"></textarea>
+                    <div class="fila-post">
+                        <span id="contador" class="sub">0 / 280</span>
+                        <button id="btn-publicar" class="btn" type="submit">Publicar</button>
+                    </div>
+                    <p id="msg-post" class="mensaje" role="alert"></p>
+                </form>
+            </div>
+
+            <!-- Muro cronológico (lo más nuevo arriba) -->
+            <h2 class="titulo-muro">Muro</h2>
+            <div id="feed"></div>
+        </section>
+
+    </main>
+
+    <!-- Script clásico: se ejecuta aunque el módulo de Firebase falle, así siempre tengo diagnóstico -->
+    <script>
+        // Yo reviso a los 5 segundos si app.js logró arrancar; si no, muestro una pista clara.
+        setTimeout(function () {
+            if (!window.__mlListo) {
+                var e = document.getElementById('estado-carga');
+                if (e) {
+                    e.textContent = 'No se pudo cargar Firebase. Abre la consola (F12) y revisa si hay un error rojo. Verifica tu internet.';
+                    e.className = 'estado estado-error';
+                }
+            }
+        }, 5000);
+
+        // Service worker: en local (Live Server) lo desactivo y limpio cachés viejas para evitar archivos "pegados".
+        // En GitHub Pages sí lo registro para que la PWA sea instalable.
+        if ('serviceWorker' in navigator) {
+            var esLocal = ['localhost', '127.0.0.1'].indexOf(location.hostname) !== -1;
+            if (esLocal) {
+                navigator.serviceWorker.getRegistrations().then(function (regs) {
+                    regs.forEach(function (r) { r.unregister(); });
+                });
+                if (window.caches) {
+                    caches.keys().then(function (ks) { ks.forEach(function (k) { caches.delete(k); }); });
+                }
+            } else {
+                window.addEventListener('load', function () {
+                    navigator.serviceWorker.register('sw.js').catch(function (err) {
+                        console.warn('No pude registrar el service worker:', err);
+                    });
+                });
+            }
+        }
+    </script>
+
+    <!-- Mi lógica principal como módulo ES (necesario para importar Firebase) -->
+    <script type="module" src="app.js"></script>
+</body>
+
+</html>
